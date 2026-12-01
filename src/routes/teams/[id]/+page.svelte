@@ -234,8 +234,8 @@ let partidosFiltrados = $derived(
 // MOSTRAR TRES O TODOS
 let partidosVisibles = $derived(
     mostrarTodos
-        ? partidosFiltrados
-        : partidosFiltrados.slice(0, 3)
+        ? [...partidosFiltrados].reverse()
+        : [...partidosFiltrados].reverse().slice(0, 3)
 );
 
 
@@ -612,7 +612,7 @@ function obtenerPerfilJugador(jugador) {
             categoria: tiros >= 3 ? "Muy rematador"
                 : tiros >= 2 ? "Rematador frecuente"
                 : tiros >= 1 ? "Ocasional"
-                : "Poco rematador"
+                : "Irregular"
         },
 
         faltasrecibidas: {
@@ -634,86 +634,152 @@ function obtenerPerfilJugador(jugador) {
 }
 
 
+
+
 function obtenerRendimientoPorEstrellas(jugador) {
 
-const partidosJugador = estadisticas.flatMap(registro => {
+    const partidosJugador = estadisticas.flatMap(registro => {
 
-    const partidoAnalizado = partidosAnalizados.find(
-        item => String(item.id) === String(registro.matchId)
-    );
-
-    if (!partidoAnalizado) return [];
-
-    const estadisticaJugador = (registro.estadisticas || []).find(
-        stat => String(stat.player?._id ?? stat.player) === String(jugador._id)
-    );
-
-    if (!estadisticaJugador) return [];
-
-    const puntuacion = Number(partidoAnalizado.rival?.puntuacion);
-
-    if (![1, 2, 3, 4, 5].includes(puntuacion)) return [];
-
-    return [{
-        puntuacion,
-        local: partidoAnalizado.local,
-        ...estadisticaJugador
-    }];
-});
-
-// CALCULAR MEDIAS
-function calcularMedias(registros) {
-
-    const encuentros = registros.length;
-
-    const media = campo => {
-
-        if (encuentros === 0) return null;
-
-        const total = registros.reduce(
-            (suma, registro) =>
-                suma + (Number(registro[campo]) || 0),
-            0
+        const partidoAnalizado = partidosAnalizados.find(
+            item => String(item.id) === String(registro.matchId)
         );
 
-        return Number((total / encuentros).toFixed(2));
-    };
+        if (!partidoAnalizado) return [];
 
-    return {
-        encuentros,
-        goles: media("goles"),
-        asistencias: media("asistencias"),
-        tirospuerta: media("tirospuerta"),
-        faltasrecibidas: media("faltasrecibidaspartido"),
-        faltascometidas: media("faltascometidaspartido")
-    };
-}
+        const estadisticaJugador = (registro.estadisticas || []).find(
+            stat => String(stat.player?._id ?? stat.player) === String(jugador._id)
+        );
 
-// SEPARAR POR ESTRELLAS
-const resultado = {};
+        if (!estadisticaJugador) return [];
 
-for (const estrellas of [1, 2, 3, 4, 5]) {
+        const puntuacion = Number(partidoAnalizado.rival?.puntuacion);
 
-    const partidosEstrellas = partidosJugador.filter(
-        partido => partido.puntuacion === estrellas
-    );
+        if (![1, 2, 3, 4, 5].includes(puntuacion)) return [];
 
-    resultado[estrellas] = {
+        return [{
+            puntuacion,
+            local: partidoAnalizado.local,
+            ...estadisticaJugador
+        }];
+    });
 
-        general: calcularMedias(partidosEstrellas),
 
-        local: calcularMedias(
+    // CALCULAR MEDIAS
+    function calcularMedias(registros) {
+
+        const encuentros = registros.length;
+
+        const media = campo => {
+
+            if (encuentros === 0) return null;
+
+            const total = registros.reduce(
+                (suma, registro) =>
+                    suma + (Number(registro[campo]) || 0),
+                0
+            );
+
+            return Number((total / encuentros).toFixed(2));
+        };
+
+        return {
+            encuentros,
+            goles: media("goles"),
+            asistencias: media("asistencias"),
+            tirospuerta: media("tirospuerta"),
+            faltasrecibidas: media("faltasrecibidaspartido"),
+            faltascometidas: media("faltascometidaspartido")
+        };
+    }
+
+
+    // CALCULAR CONSTANCIA
+    function calcularConstancia(registros) {
+
+        const encuentros = registros.length;
+
+        const calcular = campo => {
+
+            if (encuentros === 0) {
+                return {
+                    participaciones: 0,
+                    porcentaje: 0,
+                    categoria: "Sin datos"
+                };
+            }
+
+            const participaciones = registros.filter(
+                registro => Number(registro[campo]) >= 1
+            ).length;
+
+            const porcentaje = Number(
+                ((participaciones / encuentros) * 100).toFixed(1)
+            );
+
+            let categoria = "Muy irregular";
+
+            if (porcentaje >= 75) {
+                categoria = "Muy regular";
+            } else if (porcentaje >= 50) {
+                categoria = "Irregular";
+            }
+
+            return {
+                participaciones,
+                porcentaje,
+                categoria
+            };
+        };
+
+        return {
+            encuentros,
+            goles: calcular("goles"),
+            asistencias: calcular("asistencias"),
+            tirospuerta: calcular("tirospuerta"),
+            faltasrecibidas: calcular("faltasrecibidaspartido"),
+            faltascometidas: calcular("faltascometidaspartido")
+        };
+    }
+
+
+    // SEPARAR POR ESTRELLAS
+    const resultado = {};
+
+    for (const estrellas of [1, 2, 3, 4, 5]) {
+
+        const partidosEstrellas = partidosJugador.filter(
+            partido => partido.puntuacion === estrellas
+        );
+
+       resultado[estrellas] = {
+    general: calcularMedias(partidosEstrellas),
+
+    local: calcularMedias(
+        partidosEstrellas.filter(partido => partido.local)
+    ),
+
+    visitante: calcularMedias(
+        partidosEstrellas.filter(partido => !partido.local)
+    ),
+
+    constancia: {
+        general: calcularConstancia(partidosEstrellas),
+
+        local: calcularConstancia(
             partidosEstrellas.filter(partido => partido.local)
         ),
 
-        visitante: calcularMedias(
+        visitante: calcularConstancia(
             partidosEstrellas.filter(partido => !partido.local)
         )
-    };
+    }
+};
+    }
+
+    return resultado;
 }
 
-return resultado;
-}
+
 
 
 function abrirAnalisis1() {
@@ -1418,64 +1484,60 @@ try {
 
                                 {@const jugador = jugadores.find(
                                     j => String(j._id) === String(stat.player)
-                                )}
+                                )}                          
+                            {#if jugador}
+                            <div class="py-3 border-b border-white/5">
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-center border-collapse">
+                                        <thead>
+                                            <tr class="text-[10px] uppercase tracking-wider text-gray-500 border-b border-white/10">
+                                                <th class="text-left py-3 px-2 font-bold">Jugador</th>
+                                                <th class="px-2 py-3 font-bold">Gol</th>
+                                                <th class="px-2 py-3 font-bold">Asist.</th>
+                                                <th class="px-2 py-3 font-bold">A puerta</th>
+                                                <th class="px-2 py-3 font-bold">F.Recibida</th>
+                                                <th class="px-2 py-3 font-bold">F.Cometida</th>
+                                            </tr>
+                                        </thead>
 
-                                {#if jugador}
-                                    <div class="flex flex-col justify-between items-center py-3 border-b border-white/5">
-                                        <div class="flex flex-row justify-between items-center w-full gap-2">
-                                            <span class="text-sm font-bold p-2 rounded-xl  border border-green-500/20 text-green-400">
-                                                {jugador.nombre} {jugador.apellidos}
-                                            </span>
-                                        
-                                            <span class="text-xs font-bold text-white uppercase">
-                                                {jugador.posicion}
-                                            </span>
-                                        </div>
-                            
-                                        
+                                        <tbody>
+                                            <tr class="border-b border-white/5 hover:bg-white/[0.03] transition">
+                                                <td class="text-left py-3 px-2">
+                                                    <div class="flex flex-col">
+                                                        <span class="text-xs font-bold text-green-400">
+                                                            {jugador.nombre} {jugador.apellidos}
+                                                        </span>
+                                                        <span class="text-[9px] text-white uppercase text-ml">
+                                                            {jugador.posicion}
+                                                        </span>
+                                                    </div>
+                                                </td>
 
-                                        <div class="mt-3 grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-3 gap-2">
+                                                <td class="text-sm font-bold text-white px-2">
+                                                    {stat.goles}
+                                                </td>
 
-                                            <!-- GOLES -->
-                                            <div class="flex flex-col items-center justify-center bg-[#0b1117] border border-white/5 rounded-xl p-3">
-                                                <span class="text-xl mb-1">⚽</span>
-                                                <span class="text-xl font-black text-white tabular-nums">{stat.goles}</span>
-                                                <span class="text-[9px] uppercase tracking-wider text-gray-500 font-bold">Goles</span>
-                                            </div>
-                                        
-                                            <!-- ASISTENCIAS -->
-                                            <div class="flex flex-col items-center justify-center bg-[#0b1117] border border-white/5 rounded-xl p-3">
-                                                <span class="text-xl mb-1">🎯</span>
-                                                <span class="text-xl font-black text-white tabular-nums">{stat.asistencias}</span>
-                                                <span class="text-[9px] uppercase tracking-wider text-gray-500 font-bold">Asist.</span>
-                                            </div>
-                                        
-                                            <!-- TIROS A PUERTA -->
-                                            <div class="flex flex-col items-center justify-center bg-[#0b1117] border border-white/5 rounded-xl p-3">
-                                                <span class="text-xl mb-1">🥅</span>
-                                                <span class="text-xl font-black text-white tabular-nums">{stat.tirospuerta}</span>
-                                                <span class="text-[9px] uppercase tracking-wider text-gray-500 font-bold">Tiros/puerta</span>
-                                            </div>
-                                        
-                                            <!-- FALTAS COMETIDAS -->
-                                            <div class="flex flex-col items-center justify-center bg-[#0b1117] border border-white/5 rounded-xl p-3">
-                                                <span class="text-xl mb-1">🟨</span>
-                                                <span class="text-xl font-black text-white tabular-nums">{stat.faltascometidaspartido}</span>
-                                                <span class="text-[9px] uppercase tracking-wider text-gray-500 font-bold text-center">Faltas cometidas</span>
-                                            </div>
-                                        
-                                            <!-- FALTAS RECIBIDAS -->
-                                            <div class="flex flex-col items-center justify-center bg-[#0b1117] border border-white/5 rounded-xl p-3">
-                                                <span class="text-xl mb-1">🟢</span>
-                                                <span class="text-xl font-black text-white tabular-nums">{stat.faltasrecibidaspartido}</span>
-                                                <span class="text-[9px] uppercase tracking-wider text-gray-500 font-bold text-center">Faltas recibidas</span>
-                                            </div>
-                                        
-                                        </div>
+                                                <td class="text-sm font-bold text-white px-2">
+                                                    {stat.asistencias}
+                                                </td>
 
-                                    </div>
-                                {/if}
+                                                <td class="text-sm font-bold text-white px-2">
+                                                    {stat.tirospuerta}
+                                                </td>
 
+                                                <td class="text-sm font-bold text-white px-2">
+                                                    {stat.faltasrecibidaspartido}
+                                                </td>
+
+                                                <td class="text-sm font-bold text-white px-2">
+                                                    {stat.faltascometidaspartido}
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            {/if}
                             {/each}
 
                         </div>
@@ -1558,6 +1620,8 @@ try {
         {#each jugadores as jugador (jugador._id)}
         {@const rendimiento = obtenerRendimientoPorEstrellas(jugador)}
             {@const perfil = obtenerPerfilJugador(jugador)}
+            {@const datos = rendimiento[Number(estrellaSeleccionada)]}
+            {@const constancia = datos.constancia}      
 
             <article class="relative bg-[#111a22] rounded-2xl border border-white/10 overflow-hidden group hover:border-[#00ff66]/50 transition-all duration-300">
 
@@ -1780,43 +1844,70 @@ try {
                                 <!-- RESUMEN GENERAL -->
                 
                                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                
+
                                     <!-- GOLES -->
-                
+                                
                                     <div class="bg-[#111a22] rounded-xl p-3">
                                         <span class="text-[9px] text-gray-500 uppercase">Goles / partido</span>
+                                
                                         <p class="text-lg font-black text-[#00ff66]">
                                             {datos.general.goles ?? "—"}
                                         </p>
+                                
+                                        <span class="text-xs text-gray-400">
+                                            {obtenerPerfilJugador({
+                                                ...jugador,
+                                                encuentros: datos.general.encuentros,
+                                                goles: (datos.general.goles ?? 0) * datos.general.encuentros
+                                            }).goles.categoria}
+                                        </span>
                                     </div>
-                
+                                
                                     <!-- ASISTENCIAS -->
-                
+                                
                                     <div class="bg-[#111a22] rounded-xl p-3">
                                         <span class="text-[9px] text-gray-500 uppercase">Asistencias / partido</span>
+                                
                                         <p class="text-lg font-black text-white">
                                             {datos.general.asistencias ?? "—"}
                                         </p>
+                                
+                                        <span class="text-xs text-gray-400">
+                                            {obtenerPerfilJugador({
+                                                ...jugador,
+                                                encuentros: datos.general.encuentros,
+                                                asistencias: (datos.general.asistencias ?? 0) * datos.general.encuentros
+                                            }).asistencias.categoria}
+                                        </span>
                                     </div>
-                
+                                
                                     <!-- TIROS A PUERTA -->
-                
+                                
                                     <div class="bg-[#111a22] rounded-xl p-3">
                                         <span class="text-[9px] text-gray-500 uppercase">Tiros a puerta</span>
+                                
                                         <p class="text-lg font-black text-purple-400">
                                             {datos.general.tirospuerta ?? "—"}
                                         </p>
+                                
+                                        <span class="text-xs text-gray-400">
+                                            {obtenerPerfilJugador({
+                                                ...jugador,
+                                                encuentros: datos.general.encuentros,
+                                                tirospuerta: (datos.general.tirospuerta ?? 0) * datos.general.encuentros
+                                            }).tirospuerta.categoria}
+                                        </span>
                                     </div>
-                
+                                
                                     <!-- FALTAS RECIBIDAS -->
-                
+                                
                                     <div class="bg-[#111a22] rounded-xl p-3">
                                         <span class="text-[9px] text-gray-500 uppercase">Faltas recibidas</span>
-                
+                                
                                         <p class="text-lg font-black text-blue-400">
                                             {datos.general.faltasrecibidas ?? "—"}
                                         </p>
-                
+                                
                                         <span class="text-xs text-gray-400">
                                             {obtenerPerfilJugador({
                                                 ...jugador,
@@ -1825,16 +1916,16 @@ try {
                                             }).faltasrecibidas.categoria}
                                         </span>
                                     </div>
-                
+                                
                                     <!-- FALTAS COMETIDAS -->
-                
+                                
                                     <div class="bg-[#111a22] rounded-xl p-3">
                                         <span class="text-[9px] text-gray-500 uppercase">Faltas cometidas</span>
-                
+                                
                                         <p class="text-lg font-black text-red-400">
                                             {datos.general.faltascometidas ?? "—"}
                                         </p>
-                
+                                
                                         <span class="text-xs text-gray-400">
                                             {obtenerPerfilJugador({
                                                 ...jugador,
@@ -1843,7 +1934,7 @@ try {
                                             }).faltascometidas.categoria}
                                         </span>
                                     </div>
-                
+                                
                                 </div>
                 
                                 <!-- COMPARATIVA LOCAL / VISITANTE -->
@@ -1954,7 +2045,75 @@ try {
                         {/if}
                 
                     </div>
-                
+                   
+<div class="mt-4 border-t border-white/10 pt-4">
+
+    <h4 class="text-xs font-black text-white uppercase mb-3">
+        Regularidad de participación
+    </h4>
+
+    {#each [
+        { nombre: "Goles", dato: "goles", icono: "⚽" },
+        { nombre: "Asistencias", dato: "asistencias", icono: "🎯" },
+        { nombre: "Tiros a puerta", dato: "tirospuerta", icono: "🥅" },
+        { nombre: "Faltas recibidas", dato: "faltasrecibidas", icono: "🟢" },
+        { nombre: "Faltas cometidas", dato: "faltascometidas", icono: "🟨" }
+    ] as item}
+
+        <div class="mb-4 bg-[#0b1117] rounded-xl p-3 border border-white/5">
+
+            <div class="flex items-center gap-2 mb-3">
+                <span>{item.icono}</span>
+                <span class="text-xs font-bold text-white">
+                    {item.nombre}
+                </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+
+                {#each [
+                    { nombre: "General", datos: constancia.general },
+                    { nombre: "Local", datos: constancia.local },
+                    { nombre: "Visitante", datos: constancia.visitante }
+                ] as contexto}
+
+                    {@const resultado = contexto.datos[item.dato]}
+
+                    <div class="flex flex-col items-center gap-1">
+
+                        <span class="text-[9px] uppercase text-gray-500 font-bold">
+                            {contexto.nombre}
+                        </span>
+
+                        <span class="text-sm font-black text-white">
+                            {resultado.porcentaje}%
+                        </span>
+
+                        <span class="text-[9px] text-gray-500">
+                            {resultado.participaciones}/{contexto.datos.encuentros}
+                        </span>
+
+                        <span
+                            class="text-[9px] font-bold text-center"
+                            class:text-green-400={resultado.categoria === "Muy regular"}
+                            class:text-yellow-400={resultado.categoria === "Irregular"}
+                            class:text-red-400={resultado.categoria === "Muy irregular"}
+                            class:text-gray-500={resultado.categoria === "Sin datos"}
+                        >
+                            {resultado.categoria}
+                        </span>
+
+                    </div>
+
+                {/each}
+
+            </div>
+        </div>
+
+    {/each}
+
+</div>
+
                 {/if}
                 
                 <!-- FOOTER -->
