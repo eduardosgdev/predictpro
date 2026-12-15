@@ -520,12 +520,15 @@ function combinarEstadisticas(general, tactica) {
 // ==========================================
 
 export function analizarEnfrentamiento(
+    
     historialLocal,
     historialVisitante,
     estilosLocal,
-    estilosVisitante
+    estilosVisitante,
+    puntuacionEquipoLocal,
+    puntuacionEquipoVisitante
 ) {
-
+   
     // ==========================================
     // 1. FILTRAR HISTORIALES: RIVALES DE 2 A 5 ESTRELLAS
     // ==========================================
@@ -543,6 +546,16 @@ export function analizarEnfrentamiento(
 
         return puntuacion >= 2 && puntuacion <= 5;
     });
+    const historialLocalMismoNivel = historialLocalFiltrado.filter(
+        partido =>
+            Number(partido.puntuacionRival) === Number(puntuacionEquipoVisitante)
+    );
+    
+    // El equipo visitante busca rivales del nivel del local.
+    const historialVisitanteMismoNivel = historialVisitanteFiltrado.filter(
+        partido =>
+            Number(partido.puntuacionRival) === Number(puntuacionEquipoLocal)
+    );
     
 
 
@@ -588,6 +601,13 @@ export function analizarEnfrentamiento(
 
     const tacticaVisitante = calcularEstadisticas(
         partidosVisitante
+    );
+    const nivelLocal = calcularEstadisticas(
+        historialLocalMismoNivel
+    );
+    
+    const nivelVisitante = calcularEstadisticas(
+        historialVisitanteMismoNivel
     );
 
 
@@ -697,6 +717,19 @@ export function analizarEnfrentamiento(
         combinadoLocal.corners.promedioContra
     ) / 2;
 
+    const cornersNivelLocal = (
+        nivelLocal.corners.promedioFavor +
+        nivelVisitante.corners.promedioContra
+    ) / 2;
+    
+    const cornersNivelVisitante = (
+        nivelVisitante.corners.promedioFavor +
+        nivelLocal.corners.promedioContra
+    ) / 2;
+    
+    const cornersNivelTotal =
+        cornersNivelLocal + cornersNivelVisitante;
+
 
     const golesTotalesEsperados =
         golesEsperadosLocal + golesEsperadosVisitante;
@@ -737,7 +770,12 @@ export function analizarEnfrentamiento(
         masDe95: probabilidadMasDeCorners(cornersTotalesEsperados, 9.5),
         masDe105: probabilidadMasDeCorners(cornersTotalesEsperados, 10.5)
     };
-
+    const mercadosCornersNivel = {
+        masDe75: probabilidadMasDeCorners(cornersNivelTotal, 7.5),
+        masDe85: probabilidadMasDeCorners(cornersNivelTotal, 8.5),
+        masDe95: probabilidadMasDeCorners(cornersNivelTotal, 9.5),
+        masDe105: probabilidadMasDeCorners(cornersNivelTotal, 10.5)
+    };
 
     // ==========================================
     // 12. RESULTADO FINAL
@@ -790,6 +828,25 @@ export function analizarEnfrentamiento(
             total: cornersTotalesEsperados
         },
 
+        cornersPorPuntuacion: {
+            local: cornersNivelLocal,
+            visitante: cornersNivelVisitante,
+            total: cornersNivelTotal,
+        
+            puntuacionRivalLocal: puntuacionEquipoVisitante,
+            puntuacionRivalVisitante: puntuacionEquipoLocal,
+        
+            muestra: {
+                local: nivelLocal.total,
+                visitante: nivelVisitante.total
+            },
+        
+            estadisticas: {
+                local: nivelLocal.corners,
+                visitante: nivelVisitante.corners
+            }
+        },
+
         probabilidades,
 
         mercados: {
@@ -798,7 +855,8 @@ export function analizarEnfrentamiento(
             masDe35Goles: probabilidades.masDe35Goles,
             ambosMarcan: probabilidades.ambosMarcan,
             ambosNoMarcan: probabilidades.ambosNoMarcan,
-            corners: mercadosCorners
+            corners: mercadosCorners,
+            cornersPorPuntuacion: mercadosCornersNivel
         }
     };
 }
@@ -949,4 +1007,127 @@ export function analizarJugadorContraEstiloDefensivo(
     };
 }
 
+export function analizarJugadorContraPuntuacionRival(
+    jugadorId,
+    estadisticasJugadores,
+    puntuacionRival
+) {
 
+    
+    const idJugador = String(jugadorId);
+
+    // 1. Filtrar los registros del jugador
+    const estadisticasJugador = estadisticasJugadores.filter(registro => {
+        const id = registro.player?._id ?? registro.player;
+        return String(id) === idJugador;
+    });
+    
+
+    estadisticasJugador.forEach(registro => {
+        const partido = registro.match;
+    
+    });
+    if (estadisticasJugador.length === 0) {
+        return {
+            disponible: false,
+            mensaje: "No existen estadísticas para este jugador"
+        };
+    }
+
+    // 2. Identificar el equipo del jugador
+    const jugador = estadisticasJugador[0].player;
+    const equipoId = jugador?.equipo?._id ?? jugador?.equipo;
+
+    if (!equipoId) {
+        return {
+            disponible: false,
+            mensaje: "No se pudo identificar el equipo del jugador"
+        };
+    }
+
+    // 3. Filtrar partidos según la puntuación del rival
+    const partidosFiltrados = estadisticasJugador.filter(registro => {
+        const partido = registro.match;
+
+        if (!partido || typeof partido !== "object") return false;
+
+        const idLocal = partido.team1?._id ?? partido.team1;
+        const idVisitante = partido.team2?._id ?? partido.team2;
+
+        const equipoJugador = String(equipoId);
+
+        // El jugador pertenecía al equipo local
+        if (String(idLocal) === equipoJugador) {
+            return Number(partido.team2?.puntuacion) === Number(puntuacionRival);
+        }
+
+        // El jugador pertenecía al equipo visitante
+        if (String(idVisitante) === equipoJugador) {
+            return Number(partido.team1?.puntuacion) === Number(puntuacionRival);
+        }
+
+        return false;
+    });
+
+    // 4. Comprobar historial
+    if (partidosFiltrados.length === 0) {
+        return {
+            disponible: false,
+            mensaje: "El jugador no tiene partidos registrados contra rivales de esta puntuación",
+            puntuacionRivalAnalizada: puntuacionRival,
+            partidosAnalizados: 0
+        };
+    }
+
+    // 5. Calcular totales
+    const total = partidosFiltrados.reduce((acumulado, registro) => {
+        acumulado.goles += Number(registro.goles ?? 0);
+        acumulado.asistencias += Number(registro.asistencias ?? 0);
+        acumulado.tirospuerta += Number(registro.tirospuerta ?? 0);
+        acumulado.faltascometidaspartido += Number(registro.faltascometidaspartido ?? 0);
+        acumulado.faltasrecibidaspartido += Number(registro.faltasrecibidaspartido ?? 0);
+
+        return acumulado;
+    }, {
+        goles: 0,
+        asistencias: 0,
+        tirospuerta: 0,
+        faltascometidaspartido: 0,
+        faltasrecibidaspartido: 0
+    });
+
+    // 6. Calcular número de partidos
+    const partidosAnalizados = partidosFiltrados.length;
+
+    // 7. Calcular promedios
+    const promedio = {};
+
+    Object.keys(total).forEach(campo => {
+        promedio[campo] = Number(
+            (total[campo] / partidosAnalizados).toFixed(2)
+        );
+    });
+
+    // 8. Calcular probabilidades Poisson
+    const probabilidades = {};
+
+    Object.keys(promedio).forEach(campo => {
+        probabilidades[campo] = {
+            alMenos1: probabilidadPoisson(promedio[campo], 1),
+            alMenos2: probabilidadPoisson(promedio[campo], 2),
+            alMenos3: probabilidadPoisson(promedio[campo], 3)
+        };
+    });
+
+    // 9. Devolver análisis
+    return {
+        disponible: true,
+        jugadorId: idJugador,
+        equipoId: String(equipoId),
+        puntuacionRivalAnalizada: Number(puntuacionRival),
+        partidosAnalizados,
+        totales: total,
+        prediccion: promedio,
+        probabilidades
+    };
+}

@@ -11,7 +11,8 @@
     analizarContraCincoEstrellas,
     analizarComportamientoPorEstilo,
     analizarEnfrentamiento,
-    analizarJugadorContraEstiloDefensivo
+    analizarJugadorContraEstiloDefensivo,
+    analizarJugadorContraPuntuacionRival
 } from "#lib/utils/analisisEquipos.js";
 import { onMount } from "svelte";
     import { goto } from "$app/navigation";
@@ -445,35 +446,37 @@ try {
     );
 
     const responseStats = await playerstatsAxios.post(
-            "/comparativa",
-            {
-                matches: partidosUnicos,
-                players: jugadoresUnicos
-            }
-        );
+    "/comparativa",
+    {
+        matches: partidosUnicos,
+        players: jugadoresUnicos
+    }
+);
 
 const estadisticasJugadores = responseStats.data.estadisticas;
 
 
-
-
-
-// 3. Comprobar que tenemos los estilos
+// 3. Comprobar que tenemos los estilos y puntuaciones
 if (
     estilosLocalPartido?.defensivo &&
-    estilosVisitantePartido?.defensivo
+    estilosVisitantePartido?.defensivo &&
+    equipoLocalSeleccionado?.puntuacion != null &&
+    equipoVisitanteSeleccionado?.puntuacion != null
 ) {
 
-    // 4. AQUÍ PEGAS EL ÚLTIMO CÓDIGO
-    // PREDICCIONES INDIVIDUALES
     const estiloDefensivoLocal = estilosLocalPartido.defensivo;
     const estiloDefensivoVisitante = estilosVisitantePartido.defensivo;
 
+    const puntuacionLocal = Number(equipoLocalSeleccionado.puntuacion);
+    const puntuacionVisitante = Number(equipoVisitanteSeleccionado.puntuacion);
+   
 
+
+    // 4. PREDICCIONES INDIVIDUALES
     prediccionesJugadores = estadisticasJugadores.reduce((resultado, registro) => {
 
         const jugador = registro.player;
-        
+
         if (!jugador?._id) return resultado;
 
         const jugadorId = String(jugador._id);
@@ -487,66 +490,100 @@ if (
         );
 
         let estiloRival;
+        let puntuacionRival;
 
+        // Jugador del equipo local
         if (equipoJugador === String(equipoLocal)) {
+
             estiloRival = estiloDefensivoVisitante;
+            puntuacionRival = puntuacionVisitante;
+
+        // Jugador del equipo visitante
         } else if (equipoJugador === String(equipoVisitante)) {
+
             estiloRival = estiloDefensivoLocal;
+            puntuacionRival = puntuacionLocal;
+
         } else {
             return resultado;
         }
 
-        const analisis = analizarJugadorContraEstiloDefensivo(
+
+        // 5. ANÁLISIS POR ESTILO DEFENSIVO
+        const analisisEstilo = analizarJugadorContraEstiloDefensivo(
             jugadorId,
             estadisticasJugadores,
             estiloRival
         );
 
+
+        // 6. ANÁLISIS POR PUNTUACIÓN DEL RIVAL
+        const analisisPuntuacion = analizarJugadorContraPuntuacionRival(
+            jugadorId,
+            estadisticasJugadores,
+            puntuacionRival
+        );
+
+
+        // 7. GUARDAR RESULTADOS
         resultado.push({
             nombre: jugador.nombre,
             apellidos: jugador.apellidos,
-            posicion:jugador.posicion,
+            posicion: jugador.posicion,
             jugadorId,
             equipoId: equipoJugador,
-            ...analisis
+            
+
+            // Se mantiene el análisis anterior
+            ...analisisEstilo,
+
+            // Se añade el nuevo análisis
+            analisisPorPuntuacion: analisisPuntuacion
         });
 
         return resultado;
 
     }, []);
 
-   
 
 } else {
+
     prediccionesJugadores = [];
 
-    console.error("No se pudieron obtener los estilos defensivos");
+    console.error("No se pudieron obtener los estilos defensivos o las puntuaciones");
 }
 
-    // ==========================================
-    // GENERAR PRONÓSTICO DEL ENFRENTAMIENTO
-    // ==========================================
+   // ==========================================
+// GENERAR PRONÓSTICO DEL ENFRENTAMIENTO
+// ==========================================
 
-    if (
+if (
     estilosLocalPartido?.ofensivo &&
     estilosLocalPartido?.defensivo &&
     estilosVisitantePartido?.ofensivo &&
-    estilosVisitantePartido?.defensivo
+    estilosVisitantePartido?.defensivo &&
+    equipoLocalSeleccionado?.puntuacion != null &&
+    equipoVisitanteSeleccionado?.puntuacion != null
 ) {
+
     pronostico = analizarEnfrentamiento(
         historialNormalizadoLocal,
         historialNormalizadoVisitante,
         estilosLocalPartido,
-        estilosVisitantePartido
+        estilosVisitantePartido,
+        Number(equipoLocalSeleccionado.puntuacion),
+        Number(equipoVisitanteSeleccionado.puntuacion)
     );
-   
 
 } else {
+
     pronostico = null;
 
-    console.error("Faltan datos de estilos:", {
-        local: estilosLocalPartido,
-        visitante: estilosVisitantePartido
+    console.error("Faltan datos para el análisis:", {
+        local: equipoLocalSeleccionado,
+        visitante: equipoVisitanteSeleccionado,
+        estilosLocal: estilosLocalPartido,
+        estilosVisitante: estilosVisitantePartido
     });
 }
 
@@ -1051,7 +1088,72 @@ function formatoNumero(valor) {
 
         </div>
     </div>
+    <!-- PROYECCIÓN DE CÓRNERS POR PUNTUACIÓN -->
+<div class="pronostico-card">
+    <h3>🚩 Proyección de córners según nivel del rival</h3>
 
+    <div class="comparativa-valores">
+
+        <div class="valor-equipo">
+            <span>Local</span>
+            <strong class="texto-local">
+                {formatoNumero(pronostico.cornersPorPuntuacion.local)}
+            </strong>
+        </div>
+
+        <div class="valor-total">
+            <span>Total estimado</span>
+            <strong>
+                {formatoNumero(pronostico.cornersPorPuntuacion.total)}
+            </strong>
+        </div>
+
+        <div class="valor-equipo">
+            <span>Visitante</span>
+            <strong class="texto-visitante">
+                {formatoNumero(pronostico.cornersPorPuntuacion.visitante)}
+            </strong>
+        </div>
+
+    </div>
+</div>
+
+<!-- PROBABILIDADES DE CÓRNERS POR PUNTUACIÓN -->
+<div class="pronostico-card">
+    <h3>📊 Probabilidades de córners según nivel del rival</h3>
+
+    <div class="mercados-grid">
+
+        <div class="mercado-item">
+            <span>Más de 7.5 córners</span>
+            <strong>
+                {formatoPorcentaje(pronostico.mercados.cornersPorPuntuacion.masDe75)}
+            </strong>
+        </div>
+
+        <div class="mercado-item">
+            <span>Más de 8.5 córners</span>
+            <strong>
+                {formatoPorcentaje(pronostico.mercados.cornersPorPuntuacion.masDe85)}
+            </strong>
+        </div>
+
+        <div class="mercado-item">
+            <span>Más de 9.5 córners</span>
+            <strong>
+                {formatoPorcentaje(pronostico.mercados.cornersPorPuntuacion.masDe95)}
+            </strong>
+        </div>
+
+        <div class="mercado-item">
+            <span>Más de 10.5 córners</span>
+            <strong>
+                {formatoPorcentaje(pronostico.mercados.cornersPorPuntuacion.masDe105)}
+            </strong>
+        </div>
+
+    </div>
+</div>
     <!-- PROBABILIDADES DE CÓRNERS -->
     <div class="pronostico-card">
         <h3>📊 Probabilidades de córners</h3>
@@ -1266,6 +1368,56 @@ function formatoNumero(valor) {
                                 contra este estilo defensivo.
                             </p>
                         </div>
+                    <!-- ANÁLISIS POR PUNTUACIÓN DEL RIVAL -->
+<div class="border-t border-white/10 pt-5 space-y-4">
+
+    <h3 class="text-lg font-bold text-white">
+        ⭐ Rendimiento según puntuación del rival
+    </h3>
+
+    {#if jugador.analisisPorPuntuacion.disponible}
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+            {#each [
+                { nombre: "Goles", campo: "goles", color: "text-[#00ff66]" },
+                { nombre: "Asistencias", campo: "asistencias", color: "text-blue-400" },
+                { nombre: "Tiros a puerta", campo: "tirospuerta", color: "text-yellow-400" },
+                { nombre: "Faltas cometidas", campo: "faltascometidaspartido", color: "text-orange-400" },
+                { nombre: "Faltas recibidas", campo: "faltasrecibidaspartido", color: "text-purple-400" }
+            ] as stat}
+
+                <div class="bg-black/20 rounded-xl p-4">
+                    <p class="text-sm text-gray-300 mb-2">
+                        {stat.nombre}
+                    </p>
+
+                    <p class="text-xs text-gray-500">
+                        Promedio: 
+                        {formatoNumero(jugador.analisisPorPuntuacion.prediccion[stat.campo])}
+                    </p>
+
+                    <strong class={`text-xl font-black ${stat.color}`}>
+                        {formatoPorcentaje(jugador.analisisPorPuntuacion.probabilidades[stat.campo].alMenos1)}
+                    </strong>
+                    <span class="text-xs text-gray-500">
+                        Probabilidad de 1 o más
+                    </span>
+                </div>
+
+            {/each}
+
+        </div>
+
+    {:else}
+
+        <p class="text-sm text-yellow-400">
+            {jugador.analisisPorPuntuacion.mensaje}
+        </p>
+
+    {/if}
+
+</div>
 
                     {:else}
 

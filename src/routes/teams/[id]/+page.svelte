@@ -444,11 +444,15 @@ let partidosVisibles = $derived(
             equipoNombre: partido.team1.nombre,
             equipoId: partido.team1._id,
             seleccionado: false,
+            minutosjugados: 0,
+            titular: false,
             goles: 0,
             asistencias: 0,
+            tirostotales: 0,
             tirospuerta: 0,
             faltascometidaspartido: 0,
-            faltasrecibidaspartido: 0
+            faltasrecibidaspartido: 0,
+            valoracion: 0
         }));
 
         // Preparar formulario del equipo 2
@@ -460,11 +464,15 @@ let partidosVisibles = $derived(
             equipoNombre: partido.team2.nombre,
             equipoId: partido.team2._id,
             seleccionado: false,
+            minutosjugados: 0,
+            titular: false,
             goles: 0,
             asistencias: 0,
+            tirostotales: 0,
             tirospuerta: 0,
             faltascometidaspartido: 0,
-            faltasrecibidaspartido: 0
+            faltasrecibidaspartido: 0,
+            valoracion: 0
         }));
 
         registrosEstadisticas = [
@@ -500,80 +508,92 @@ let partidosVisibles = $derived(
 
 
     // REGISTRAR ESTADÍSTICAS DE AMBOS EQUIPOS
-    async function guardarEstadisticas() {
+    
+async function guardarEstadisticas() {
 
-    if (!partidoSeleccionado || guardandoEstadisticas) return;
+if (!partidoSeleccionado || guardandoEstadisticas) return;
 
-    errorEstadisticas = "";
-    mensajeEstadisticas = "";
+errorEstadisticas = "";
+mensajeEstadisticas = "";
 
-    const jugadoresSeleccionados = registrosEstadisticas.filter(
-        registro => registro.seleccionado
-    );
+const jugadoresSeleccionados = registrosEstadisticas.filter(
+    registro => registro.seleccionado
+);
 
-    if (jugadoresSeleccionados.length === 0) {
+if (jugadoresSeleccionados.length === 0) {
 
-        errorEstadisticas =
-            "Selecciona al menos un jugador para registrar sus estadísticas.";
+    errorEstadisticas =
+        "Selecciona al menos un jugador para registrar sus estadísticas.";
 
-        return;
-    }
+    return;
+}
 
-    guardandoEstadisticas = true;
+guardandoEstadisticas = true;
 
-    try {
+try {
 
-        const datos = {
-            match: partidoSeleccionado._id,
+    const datos = {
+        match: partidoSeleccionado._id,
 
-            estadisticas: jugadoresSeleccionados.map(jugador => ({
-                player: jugador.player,
-                goles: Number(jugador.goles),
-                asistencias: Number(jugador.asistencias),
-                tirospuerta: Number(jugador.tirospuerta),
-                faltascometidaspartido: Number(
-                    jugador.faltascometidaspartido
-                ),
-                faltasrecibidaspartido: Number(
-                    jugador.faltasrecibidaspartido
-                )
-            }))
-        };
+        estadisticas: jugadoresSeleccionados.map(jugador => ({
+            player: jugador.player,
 
-        await playerstatsAxios.post("/", datos);
+            minutosjugados: Number(jugador.minutosjugados),
+            titular: Boolean(jugador.titular),
 
-        // Actualizar estado local del encuentro
-        const matchId = String(partidoSeleccionado._id);
+            goles: Number(jugador.goles),
+            asistencias: Number(jugador.asistencias),
 
-        partidosRegistradosLocal = new Set([
-            ...partidosRegistradosLocal,
-            matchId
-        ]);
+            tirostotales: Number(jugador.tirostotales),
+            tirospuerta: Number(jugador.tirospuerta),
 
-        partidoSeleccionado.estadisticasRegistradas = true;
+            faltascometidaspartido: Number(
+                jugador.faltascometidaspartido
+            ),
 
-        mensajeEstadisticas =
-            "Estadísticas registradas correctamente.";
+            faltasrecibidaspartido: Number(
+                jugador.faltasrecibidaspartido
+            ),
 
-        modalEstadisticas = false;
+            valoracion: Number(jugador.valoracion)
+        }))
+    };
 
-        partidoSeleccionado = null;
+    await playerstatsAxios.post("/", datos);
 
-        registrosEstadisticas = [];
+    // Actualizar estado local del encuentro
+    const matchId = String(partidoSeleccionado._id);
 
-    } catch (error) {
+    partidosRegistradosLocal = new Set([
+        ...partidosRegistradosLocal,
+        matchId
+    ]);
 
-        console.error("ERROR AL GUARDAR ESTADÍSTICAS:", error);
+    partidoSeleccionado.estadisticasRegistradas = true;
 
-        errorEstadisticas =
-            error.response?.data?.message ||
-            "No se pudieron registrar las estadísticas.";
+    mensajeEstadisticas =
+        "Estadísticas registradas correctamente.";
 
-    } finally {
+    modalEstadisticas = false;
 
-        guardandoEstadisticas = false;
-    }
-    }
+    partidoSeleccionado = null;
+
+    registrosEstadisticas = [];
+
+} catch (error) {
+
+    console.error("ERROR AL GUARDAR ESTADÍSTICAS:", error);
+
+    errorEstadisticas =
+        error.response?.data?.message ||
+        "No se pudieron registrar las estadísticas.";
+
+} finally {
+
+    guardandoEstadisticas = false;
+}
+}
+
 
     // Calcula la media por encuentro
 function calcularMedia(valor, encuentros) {
@@ -1249,7 +1269,7 @@ try {
 
         <!-- GRID DE PARTIDOS -->
 
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-5">
 
             {#each partidosVisibles as partido (partido._id)}
 
@@ -1347,107 +1367,132 @@ try {
 
 
                     <!-- TABLA ESTADÍSTICA -->
+           
+                        <div class="p-4">
 
-                    <div class="p-4">
+                            <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 mb-3">
 
-                        <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 mb-3">
+                                <span class="text-[9px] text-gray-600 font-bold tracking-wider">
+                                    ESTADÍSTICA
+                                </span>
 
-                            <span class="text-[9px] text-gray-600 font-bold tracking-wider">
-                                ESTADÍSTICA
-                            </span>
+                                <span class="text-[9px] text-[#00ff66] font-bold text-center">
+                                    LOCAL
+                                </span>
 
-                            <span class="text-[9px] text-[#00ff66] font-bold text-center">
-                                LOCAL
-                            </span>
+                                <span class="text-[9px] text-[#00ff66] font-bold text-center">
+                                    VISITANTE
+                                </span>
 
-                            <span class="text-[9px] text-[#00ff66] font-bold text-center">
-                                VISITANTE
-                            </span>
+                            </div>
+
+                            <div class="space-y-1">
+
+                                <!-- GOLES -->
+
+                                <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
+                                    <span class="text-xs text-gray-400 font-semibold">Goles</span>
+                                    <span class="text-center text-lg font-black text-white">
+                                        {partido.golesteam1 ?? 0}
+                                    </span>
+                                    <span class="text-center text-lg font-black text-white">
+                                        {partido.golesteam2 ?? 0}
+                                    </span>
+                                </div>
+
+                                <!-- CÓRNERS -->
+
+                                <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
+                                    <span class="text-xs text-gray-400 font-semibold">Córners</span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.cornersteam1 ?? 0}
+                                    </span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.cornersteam2 ?? 0}
+                                    </span>
+                                </div>
+
+                                <!-- FALTAS COMETIDAS -->
+
+                                <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
+                                    <span class="text-xs text-gray-400 font-semibold">Faltas cometidas</span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.faltasTeam1 ?? 0}
+                                    </span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.faltasTeam2 ?? 0}
+                                    </span>
+                                </div>
+
+                                <!-- JUGADORES CON FALTAS -->
+
+                                <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
+                                    <span class="text-xs text-gray-400 font-semibold">
+                                        Jugadores con faltas
+                                    </span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.jugadoresConFaltasTeam1 ?? 0}
+                                    </span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.jugadoresConFaltasTeam2 ?? 0}
+                                    </span>
+                                </div>
+
+                                <!-- TIROS TOTALES -->
+
+                                <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
+                                    <span class="text-xs text-gray-400 font-semibold">Tiros totales</span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.tirosTotalesTeam1 ?? 0}
+                                    </span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.tirosTotalesTeam2 ?? 0}
+                                    </span>
+                                </div>
+
+                                <!-- TIROS A PUERTA -->
+
+                                <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
+                                    <span class="text-xs text-gray-400 font-semibold">Tiros a puerta</span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.tirosPuertaTeam1 ?? 0}
+                                    </span>
+                                    <span class="text-center text-lg font-bold text-white">
+                                        {partido.tirosPuertaTeam2 ?? 0}
+                                    </span>
+                                </div>
+
+                                <!-- ESTILO OFENSIVO -->
+
+                                <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
+                                    <span class="text-xs text-gray-400 font-semibold">
+                                        Estilo ofensivo
+                                    </span>
+                                    <span class="text-center text-[11px] text-[#00ff66] font-bold capitalize">
+                                        {formatoEstilo(partido.estiloofteam1)}
+                                    </span>
+                                    <span class="text-center text-[11px] text-[#00ff66] font-bold capitalize">
+                                        {formatoEstilo(partido.estiloofteam2)}
+                                    </span>
+                                </div>
+
+                                <!-- ESTILO DEFENSIVO -->
+
+                                <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3">
+                                    <span class="text-xs text-gray-400 font-semibold">
+                                        Estilo defensivo
+                                    </span>
+                                    <span class="text-center text-[11px] text-blue-400 font-bold capitalize">
+                                        {formatoEstilo(partido.estilodefteam1)}
+                                    </span>
+                                    <span class="text-center text-[11px] text-blue-400 font-bold capitalize">
+                                        {formatoEstilo(partido.estilodefteam2)}
+                                    </span>
+                                </div>
+
+                            </div>
 
                         </div>
-
-
-                        <div class="space-y-1">
-
-                            <!-- GOLES -->
-
-                            <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
-
-                                <span class="text-xs text-gray-400 font-semibold">
-                                    Goles
-                                </span>
-
-                                <span class="text-center text-lg font-black text-white">
-                                    {partido.golesteam1 ?? 0}
-                                </span>
-
-                                <span class="text-center text-lg font-black text-white">
-                                    {partido.golesteam2 ?? 0}
-                                </span>
-
-                            </div>
-
-
-                            <!-- CÓRNERS -->
-
-                            <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
-
-                                <span class="text-xs text-gray-400 font-semibold">
-                                    Córners
-                                </span>
-
-                                <span class="text-center text-lg font-bold text-white">
-                                    {partido.cornersteam1 ?? 0}
-                                </span>
-
-                                <span class="text-center text-lg font-bold text-white">
-                                    {partido.cornersteam2 ?? 0}
-                                </span>
-
-                            </div>
-
-
-                            <!-- ESTILO OFENSIVO -->
-
-                            <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
-
-                                <span class="text-xs text-gray-400 font-semibold">
-                                    Estilo ofensivo
-                                </span>
-
-                                <span class="text-center text-[11px] text-[#00ff66] font-bold capitalize">
-                                    {formatoEstilo(partido.estiloofteam1)}
-                                </span>
-
-                                <span class="text-center text-[11px] text-[#00ff66] font-bold capitalize">
-                                    {formatoEstilo(partido.estiloofteam2)}
-                                </span>
-
-                            </div>
-
-
-                            <!-- ESTILO DEFENSIVO -->
-
-                            <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3">
-
-                                <span class="text-xs text-gray-400 font-semibold">
-                                    Estilo defensivo
-                                </span>
-
-                                <span class="text-center text-[11px] text-blue-400 font-bold capitalize">
-                                    {formatoEstilo(partido.estilodefteam1)}
-                                </span>
-
-                                <span class="text-center text-[11px] text-blue-400 font-bold capitalize">
-                                    {formatoEstilo(partido.estilodefteam2)}
-                                </span>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
                     {#if tokenUser}
                     <!-- REGISTRO DE ESTADÍSTICAS INDIVIDUALES -->
                         <div class="p-4 border-t border-white/5">
@@ -1492,14 +1537,18 @@ try {
                                         <thead>
                                             <tr class="text-[10px] uppercase tracking-wider text-gray-500 border-b border-white/10">
                                                 <th class="text-left py-3 px-2 font-bold">Jugador</th>
+                                                <th class="px-2 py-3 font-bold">Titular</th>
+                                                <th class="px-2 py-3 font-bold">Min.</th>
                                                 <th class="px-2 py-3 font-bold">Gol</th>
                                                 <th class="px-2 py-3 font-bold">Asist.</th>
+                                                <th class="px-2 py-3 font-bold">Tiros</th>
                                                 <th class="px-2 py-3 font-bold">A puerta</th>
                                                 <th class="px-2 py-3 font-bold">F.Recibida</th>
                                                 <th class="px-2 py-3 font-bold">F.Cometida</th>
+                                                <th class="px-2 py-3 font-bold">Valoración</th>
                                             </tr>
                                         </thead>
-
+                                
                                         <tbody>
                                             <tr class="border-b border-white/5 hover:bg-white/[0.03] transition">
                                                 <td class="text-left py-3 px-2">
@@ -1507,30 +1556,46 @@ try {
                                                         <span class="text-xs font-bold text-green-400">
                                                             {jugador.nombre} {jugador.apellidos}
                                                         </span>
-                                                        <span class="text-[9px] text-white uppercase text-ml">
+                                                        <span class="text-[9px] text-white uppercase">
                                                             {jugador.posicion}
                                                         </span>
                                                     </div>
                                                 </td>
-
+                                
                                                 <td class="text-sm font-bold text-white px-2">
-                                                    {stat.goles}
+                                                    {stat.titular ? "Sí" : "No"}
                                                 </td>
-
+                                
                                                 <td class="text-sm font-bold text-white px-2">
-                                                    {stat.asistencias}
+                                                    {stat.minutosjugados ?? 0}'
                                                 </td>
-
+                                
                                                 <td class="text-sm font-bold text-white px-2">
-                                                    {stat.tirospuerta}
+                                                    {stat.goles ?? 0}
                                                 </td>
-
+                                
                                                 <td class="text-sm font-bold text-white px-2">
-                                                    {stat.faltasrecibidaspartido}
+                                                    {stat.asistencias ?? 0}
                                                 </td>
-
+                                
                                                 <td class="text-sm font-bold text-white px-2">
-                                                    {stat.faltascometidaspartido}
+                                                    {stat.tirostotales ?? 0}
+                                                </td>
+                                
+                                                <td class="text-sm font-bold text-white px-2">
+                                                    {stat.tirospuerta ?? 0}
+                                                </td>
+                                
+                                                <td class="text-sm font-bold text-white px-2">
+                                                    {stat.faltasrecibidaspartido ?? 0}
+                                                </td>
+                                
+                                                <td class="text-sm font-bold text-white px-2">
+                                                    {stat.faltascometidaspartido ?? 0}
+                                                </td>
+                                
+                                                <td class="text-sm font-bold text-green-400 px-2">
+                                                    {(stat.valoracion ?? 0).toFixed(1)}
                                                 </td>
                                             </tr>
                                         </tbody>
@@ -2334,10 +2399,38 @@ try {
                                     </div>
 
 
+                                    <!-- Formulario estadisticas -->
                                     <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
 
                                         <div>
-                                            <label class="text-[10px] text-white font-bold6aee5510d2bde5c694ceecaf block mb-1">
+                                            <label class="text-[10px] text-white font-bold block mb-1">
+                                                Minutos jugados
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="120"
+                                                step="1"
+                                                disabled={!jugador.seleccionado}
+                                                bind:value={jugador.minutosjugados}
+                                                class="w-full bg-[#0b1117] border border-white/10 rounded-lg p-2 text-white text-sm disabled:opacity-30"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label class="text-[10px] text-white font-bold block mb-1">
+                                                Titular
+                                            </label>
+                                            <input
+                                                type="checkbox"
+                                                disabled={!jugador.seleccionado}
+                                                bind:checked={jugador.titular}
+                                                class="w-5 h-5 accent-[#00ff66]"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label class="text-[10px] text-white font-bold block mb-1">
                                                 Goles
                                             </label>
                                             <input
@@ -2351,7 +2444,7 @@ try {
                                         </div>
 
                                         <div>
-                                            <label class="text-[10px] text-white font-bold6aee5510d2bde5c694ceecaf block mb-1">
+                                            <label class="text-[10px] text-white font-bold block mb-1">
                                                 Asistencias
                                             </label>
                                             <input
@@ -2365,7 +2458,21 @@ try {
                                         </div>
 
                                         <div>
-                                            <label class="text-[10px] text-white font-bold6aee5510d2bde5c694ceecaf block mb-1">
+                                            <label class="text-[10px] text-white font-bold block mb-1">
+                                                Tiros totales
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                disabled={!jugador.seleccionado}
+                                                bind:value={jugador.tirostotales}
+                                                class="w-full bg-[#0b1117] border border-white/10 rounded-lg p-2 text-white text-sm disabled:opacity-30"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label class="text-[10px] text-white font-bold block mb-1">
                                                 Tiros a puerta
                                             </label>
                                             <input
@@ -2379,7 +2486,7 @@ try {
                                         </div>
 
                                         <div>
-                                            <label class="text-[10px] text-white font-bold6aee5510d2bde5c694ceecaf block mb-1">
+                                            <label class="text-[10px] text-white font-bold block mb-1">
                                                 Faltas cometidas
                                             </label>
                                             <input
@@ -2393,7 +2500,7 @@ try {
                                         </div>
 
                                         <div>
-                                            <label class="text-[10px] text-white font-bold6aee5510d2bde5c694ceecaf block mb-1">
+                                            <label class="text-[10px] text-white font-bold block mb-1">
                                                 Faltas recibidas
                                             </label>
                                             <input
@@ -2406,7 +2513,23 @@ try {
                                             />
                                         </div>
 
+                                        <div>
+                                            <label class="text-[10px] text-white font-bold block mb-1">
+                                                Valoración (0-10)
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="10"
+                                                step="0.1"
+                                                disabled={!jugador.seleccionado}
+                                                bind:value={jugador.valoracion}
+                                                class="w-full bg-[#0b1117] border border-white/10 rounded-lg p-2 text-white text-sm disabled:opacity-30"
+                                            />
+                                        </div>
+
                                     </div>
+                                    <!-- Fin Formulario estadisticas -->
 
                                 </div>
 
@@ -2483,7 +2606,35 @@ try {
                                     </div>
 
 
+                                    <!--Formulario jugadores visitante -->
                                     <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+
+                                        <div>
+                                            <label class="text-[10px] text-white font-bold block mb-1">
+                                                Minutos jugados
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="120"
+                                                step="1"
+                                                disabled={!jugador.seleccionado}
+                                                bind:value={jugador.minutosjugados}
+                                                class="w-full bg-[#0b1117] border border-white/10 rounded-lg p-2 text-white text-sm disabled:opacity-30"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label class="text-[10px] text-white font-bold block mb-1">
+                                                Titular
+                                            </label>
+                                            <input
+                                                type="checkbox"
+                                                disabled={!jugador.seleccionado}
+                                                bind:checked={jugador.titular}
+                                                class="w-5 h-5 accent-[#00ff66]"
+                                            />
+                                        </div>
 
                                         <div>
                                             <label class="text-[10px] text-white font-bold block mb-1">
@@ -2509,6 +2660,20 @@ try {
                                                 step="1"
                                                 disabled={!jugador.seleccionado}
                                                 bind:value={jugador.asistencias}
+                                                class="w-full bg-[#0b1117] border border-white/10 rounded-lg p-2 text-white text-sm disabled:opacity-30"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label class="text-[10px] text-white font-bold block mb-1">
+                                                Tiros totales
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                disabled={!jugador.seleccionado}
+                                                bind:value={jugador.tirostotales}
                                                 class="w-full bg-[#0b1117] border border-white/10 rounded-lg p-2 text-white text-sm disabled:opacity-30"
                                             />
                                         </div>
@@ -2555,7 +2720,23 @@ try {
                                             />
                                         </div>
 
+                                        <div>
+                                            <label class="text-[10px] text-white font-bold block mb-1">
+                                                Valoración (0-10)
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="10"
+                                                step="0.1"
+                                                disabled={!jugador.seleccionado}
+                                                bind:value={jugador.valoracion}
+                                                class="w-full bg-[#0b1117] border border-white/10 rounded-lg p-2 text-white text-sm disabled:opacity-30"
+                                            />
+                                        </div>
+
                                     </div>
+                                        <!-- Fin formularios jugadores visitante -->
 
                                 </div>
 
