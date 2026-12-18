@@ -588,7 +588,7 @@ onMount(() => {
                         </div>
                         <div class="grid grid-cols-2 gap-4">
                             <div class="bg-black/20 border border-white/10 rounded-2xl p-6"><i class="fa-solid fa-chart-column text-[#00ff66] text-2xl"></i><p class="text-3xl font-black mt-5">100K+</p><p class="text-gray-500 text-sm mt-2">Variables estadísticas</p></div>
-                            <div class="bg-black/20 border border-white/10 rounded-2xl p-6"><i class="fa-solid fa-earth-europe text-cyan-400 text-2xl"></i><p class="text-3xl font-black mt-5">45+</p><p class="text-gray-500 text-sm mt-2">Ligas y competiciones</p></div>
+                            <div class="bg-black/20 border border-white/10 rounded-2xl p-6"><i class="fa-solid fa-earth-europe text-cyan-400 text-2xl"></i><p class="text-3xl font-black mt-5">5+</p><p class="text-gray-500 text-sm mt-2">Ligas y competiciones</p></div>
                             <div class="bg-black/20 border border-white/10 rounded-2xl p-6"><i class="fa-solid fa-futbol text-purple-400 text-2xl"></i><p class="text-3xl font-black mt-5">360°</p><p class="text-gray-500 text-sm mt-2">Visión del encuentro</p></div>
                             <div class="bg-black/20 border border-white/10 rounded-2xl p-6"><i class="fa-solid fa-bolt text-orange-400 text-2xl"></i><p class="text-3xl font-black mt-5">24/7</p><p class="text-gray-500 text-sm mt-2">Acceso a la plataforma</p></div>
                         </div>
@@ -626,7 +626,7 @@ onMount(() => {
                         <div class="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#00ff66] text-black rounded-full px-5 py-2 text-xs font-black tracking-wider">MÁS POPULAR</div>
                         <h3 class="text-xl font-black">PRO VIP</h3>
                         <p class="text-gray-400 text-sm mt-2">Para los amantes del análisis.</p>
-                        <div class="my-8"><span class="text-5xl font-black">2,49€</span><span class="text-gray-500"> / mes</span></div>
+                        <div class="my-8"><span class="text-5xl font-black">5,49€</span><span class="text-gray-500"> / mes</span></div>
                         <a href="/auth" class="block text-center bg-[#00ff66] text-black rounded-xl py-4 font-black hover:shadow-[0_0_25px_#00ff6666] transition">Elegir PRO VIP</a>
                         <div class="border-t border-white/10 mt-8 pt-7 space-y-5 text-sm text-gray-300">
                             <p><i class="fa-solid fa-check text-[#00ff66] mr-3"></i>Análisis avanzados</p>
@@ -685,7 +685,7 @@ onMount(() => {
                     <div>
                         <h4 class="font-extrabold mb-6">Información</h4>
                         <div class="space-y-4 text-sm text-gray-500">
-                            <a href="#" class="block hover:text-[#00ff66]">Sobre nosotros</a>
+                            <a href="aboutus" class="block hover:text-[#00ff66]">Sobre nosotros</a>
                             <a href="#" class="block hover:text-[#00ff66]">Contacto</a>
                             <a href="#" class="block hover:text-[#00ff66]">Privacidad</a>
                             <a href="#" class="block hover:text-[#00ff66]">Términos y condiciones</a>

@@ -701,6 +701,21 @@ export function analizarEnfrentamiento(
         combinadoVisitante.goles.promedioFavor +
         combinadoLocal.goles.promedioContra
     ) / 2;
+    // 8.1 GOLES ESPERADOS SEGÚN NIVEL DEL RIVAL
+// ==========================================
+
+    const golesNivelLocal = (
+        nivelLocal.goles.promedioFavor +
+        nivelVisitante.goles.promedioContra
+    ) / 2;
+
+    const golesNivelVisitante = (
+        nivelVisitante.goles.promedioFavor +
+        nivelLocal.goles.promedioContra
+    ) / 2;
+
+    const golesNivelTotal =
+        golesNivelLocal + golesNivelVisitante;
 
 
     // ==========================================
@@ -777,6 +792,8 @@ export function analizarEnfrentamiento(
         masDe105: probabilidadMasDeCorners(cornersNivelTotal, 10.5)
     };
 
+    
+
     // ==========================================
     // 12. RESULTADO FINAL
     // ==========================================
@@ -846,6 +863,25 @@ export function analizarEnfrentamiento(
                 visitante: nivelVisitante.corners
             }
         },
+
+        golesPorPuntuacion: {
+        local: golesNivelLocal,
+        visitante: golesNivelVisitante,
+        total: golesNivelTotal,
+
+        puntuacionRivalLocal: puntuacionEquipoVisitante,
+        puntuacionRivalVisitante: puntuacionEquipoLocal,
+
+        muestra: {
+            local: nivelLocal.total,
+            visitante: nivelVisitante.total
+        },
+
+        estadisticas: {
+            local: nivelLocal.goles,
+            visitante: nivelVisitante.goles
+        }
+    },
 
         probabilidades,
 

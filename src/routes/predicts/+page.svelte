@@ -1015,6 +1015,53 @@ function formatoNumero(valor) {
         </div>
     </div>
 
+<div class="pronostico-card">
+    <h3>⭐ Proyección de goles según nivel del rival</h3>
+
+    <div class="comparativa-valores">
+
+        <div class="valor-equipo">
+            <span>Local</span>
+            <strong class="texto-local">
+                {formatoNumero(pronostico.golesPorPuntuacion.local)}
+            </strong>
+            <small>
+                Contra rivales de {pronostico.golesPorPuntuacion.puntuacionRivalLocal} ⭐
+            </small>
+        </div>
+
+        <div class="valor-total">
+            <span>Total estimado</span>
+            <strong>
+                {formatoNumero(pronostico.golesPorPuntuacion.total)}
+            </strong>
+        </div>
+
+        <div class="valor-equipo">
+            <span>Visitante</span>
+            <strong class="texto-visitante">
+                {formatoNumero(pronostico.golesPorPuntuacion.visitante)}
+            </strong>
+            <small>
+                Contra rivales de {pronostico.golesPorPuntuacion.puntuacionRivalVisitante} ⭐
+            </small>
+        </div>
+
+    </div>
+
+    <div class="mt-4 text-sm text-gray-400">
+        <p>
+            Muestra local:
+            {pronostico.golesPorPuntuacion.muestra.local} partidos
+        </p>
+        <p>
+            Muestra visitante:
+            {pronostico.golesPorPuntuacion.muestra.visitante} partidos
+        </p>
+    </div>
+</div>
+
+
     <!-- PROBABILIDADES DE GOLES -->
     <div class="pronostico-card">
         <h3>📊 Probabilidades de goles</h3>
