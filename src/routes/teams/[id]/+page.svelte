@@ -3,6 +3,7 @@
 // @ts-nocheck
     import playerTeam from "../../../conexiones/playerAxios.js";
     import playerstatsAxios from "../../../conexiones/playerStatsAxios.js";
+    import matchTeam from "../../../conexiones/matchAxios.js";
     import NavBar from "../../../components/navBar.svelte"
     let { data } = $props();
     import { goto } from "$app/navigation";
@@ -860,6 +861,110 @@ try {
     mostrarModal = false;
     goto("/auth");
     }
+
+// Editar estilos de los equipos
+
+let partidoEditando = $state(null);
+
+let estilosEditados = $state({
+    estiloofteam1: "",
+    estiloofteam2: "",
+    estilodefteam1: "",
+    estilodefteam2: ""
+});
+
+let guardandoEstilos = $state(false);
+let errorEstilos = $state("");
+let mensajeEstilos = $state("");
+
+
+// ==========================================
+// INICIAR EDICIÓN
+// ==========================================
+
+function editarEstilos(partido) {
+
+    partidoEditando = partido._id;
+
+    estilosEditados = {
+        estiloofteam1: partido.estiloofteam1,
+        estiloofteam2: partido.estiloofteam2,
+        estilodefteam1: partido.estilodefteam1,
+        estilodefteam2: partido.estilodefteam2
+    };
+
+    errorEstilos = "";
+    mensajeEstilos = "";
+}
+
+
+// ==========================================
+// CANCELAR EDICIÓN
+// ==========================================
+
+function cancelarEdicion() {
+    partidoEditando = null;
+    errorEstilos = "";
+}
+
+
+// ==========================================
+// GUARDAR ESTILOS
+// ==========================================
+
+async function guardarEstilos() {
+    if (!partidoEditando || guardandoEstilos) return;
+
+    try {
+        guardandoEstilos = true;
+        errorEstilos = "";
+
+        const token = localStorage.getItem("token");
+
+        if (!token) {
+            errorEstilos = "No tienes una sesión activa. Inicia sesión nuevamente.";
+            return;
+        }
+
+        const response = await matchTeam.put(
+            `/styles/${partidoEditando}`,
+            estilosEditados,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const partidoActualizado = response.data.match;
+
+        const partido = data.partidos.find(
+            p => p._id === partidoEditando
+        );
+
+        if (partido) {
+            Object.assign(partido, {
+                estiloofteam1: partidoActualizado.estiloofteam1,
+                estiloofteam2: partidoActualizado.estiloofteam2,
+                estilodefteam1: partidoActualizado.estilodefteam1,
+                estilodefteam2: partidoActualizado.estilodefteam2
+            });
+        }
+
+        partidoEditando = null;
+
+    } catch (error) {
+        console.error("ERROR AL ACTUALIZAR ESTILOS:", error);
+
+        errorEstilos =
+            error.response?.data?.message ||
+            error.response?.data?.error ||
+            "No se pudieron actualizar los estilos tácticos";
+
+    } finally {
+        guardandoEstilos = false;
+    }
+}
 </script>
 
 <NavBar />
@@ -1390,15 +1495,6 @@ try {
 
                                 <!-- GOLES -->
 
-                                <div class="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 py-3 border-b border-white/5">
-                                    <span class="text-xs text-gray-400 font-semibold">Goles</span>
-                                    <span class="text-center text-lg font-black text-white">
-                                        {partido.golesteam1 ?? 0}
-                                    </span>
-                                    <span class="text-center text-lg font-black text-white">
-                                        {partido.golesteam2 ?? 0}
-                                    </span>
-                                </div>
 
                                 <!-- CÓRNERS -->
 
@@ -1493,6 +1589,137 @@ try {
                             </div>
 
                         </div>
+                        <div class="px-4 pb-5">
+
+                            <button
+                                onclick={() => editarEstilos(partido)}
+                                class="w-full py-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-bold hover:bg-blue-500/20 transition"
+                            >
+                                ✏️ Editar estilos tácticos
+                            </button>
+                        
+                        </div>
+                        {#if partidoEditando === partido._id}
+
+    <div class="mx-4 mb-5 p-4 rounded-xl bg-[#0b1117] border border-blue-500/20 space-y-4">
+
+        <h3 class="text-sm font-bold text-white">
+            ✏️ Modificar estilos tácticos
+        </h3>
+
+        <!-- EQUIPO LOCAL -->
+
+        <div class="space-y-3">
+
+            <p class="text-xs font-bold text-gray-400">
+                {partido.team1?.nombre} · LOCAL
+            </p>
+
+            <div class="space-y-1">
+                <label class="text-[10px] text-gray-500 uppercase">
+                    Estilo ofensivo
+                </label>
+
+                <select
+                    bind:value={estilosEditados.estiloofteam1}
+                    class="w-full bg-[#111a22] border border-white/10 rounded-lg p-3 text-sm text-white"
+                >
+                    <option value="juego_interior">Juego interior</option>
+                    <option value="juego_directo">Juego directo</option>
+                    <option value="juego_exterior">Juego exterior</option>
+                    <option value="contraataque">Contraataque</option>
+                </select>
+            </div>
+
+            <div class="space-y-1">
+                <label class="text-[10px] text-gray-500 uppercase">
+                    Estilo defensivo
+                </label>
+
+                <select
+                    bind:value={estilosEditados.estilodefteam1}
+                    class="w-full bg-[#111a22] border border-white/10 rounded-lg p-3 text-sm text-white"
+                >
+                    <option value="presion_alta">Presión alta</option>
+                    <option value="bloque_medio">Bloque medio</option>
+                    <option value="bloque_bajo">Bloque bajo</option>
+                </select>
+            </div>
+
+        </div>
+
+        <div class="border-t border-white/10"></div>
+
+        <!-- EQUIPO VISITANTE -->
+
+        <div class="space-y-3">
+
+            <p class="text-xs font-bold text-gray-400">
+                {partido.team2?.nombre} · VISITANTE
+            </p>
+
+            <div class="space-y-1">
+                <label class="text-[10px] text-gray-500 uppercase">
+                    Estilo ofensivo
+                </label>
+
+                <select
+                    bind:value={estilosEditados.estiloofteam2}
+                    class="w-full bg-[#111a22] border border-white/10 rounded-lg p-3 text-sm text-white"
+                >
+                    <option value="juego_interior">Juego interior</option>
+                    <option value="juego_directo">Juego directo</option>
+                    <option value="juego_exterior">Juego exterior</option>
+                    <option value="contraataque">Contraataque</option>
+                </select>
+            </div>
+
+            <div class="space-y-1">
+                <label class="text-[10px] text-gray-500 uppercase">
+                    Estilo defensivo
+                </label>
+
+                <select
+                    bind:value={estilosEditados.estilodefteam2}
+                    class="w-full bg-[#111a22] border border-white/10 rounded-lg p-3 text-sm text-white"
+                >
+                    <option value="presion_alta">Presión alta</option>
+                    <option value="bloque_medio">Bloque medio</option>
+                    <option value="bloque_bajo">Bloque bajo</option>
+                </select>
+            </div>
+
+        </div>
+
+        {#if errorEstilos}
+            <p class="text-xs text-red-400">
+                {errorEstilos}
+            </p>
+        {/if}
+
+        <div class="grid grid-cols-2 gap-3">
+
+            <button
+                onclick={cancelarEdicion}
+                disabled={guardandoEstilos}
+                class="py-3 rounded-lg bg-white/5 text-gray-400 text-xs font-bold"
+            >
+                Cancelar
+            </button>
+
+            <button
+                onclick={guardarEstilos}
+                disabled={guardandoEstilos}
+                class="py-3 rounded-lg bg-[#00ff66] text-black text-xs font-bold disabled:opacity-50"
+            >
+                {guardandoEstilos ? "Guardando..." : "Guardar cambios"}
+            </button>
+
+        </div>
+
+    </div>
+
+{/if}
                     {#if tokenUser}
                     <!-- REGISTRO DE ESTADÍSTICAS INDIVIDUALES -->
                         <div class="p-4 border-t border-white/5">

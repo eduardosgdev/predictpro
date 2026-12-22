@@ -422,19 +422,34 @@ function probabilidadMasDeCorners(lambda, linea) {
 // COMBINAR HISTORIAL GENERAL Y TÁCTICO
 // ==========================================
 
-function combinarEstadisticas(general, tactica) {
 
-    // Factor de confianza de la muestra táctica
+function combinarEstadisticas(general, tactica, nivel) {
+
     const K = 10;
 
-    const pesoTactico = tactica.total / (tactica.total + K);
-    const pesoGeneral = 1 - pesoTactico;
+    // ==========================================
+    // 1. DISTRIBUCIÓN DE PESOS
+    // ==========================================
 
-    const combinar = (general, tactica) =>
-        (general * pesoGeneral) + (tactica * pesoTactico);
+    // El nivel del rival tendrá un peso fijo del 70%
+    // siempre que exista muestra disponible.
 
+    const pesoNivel = nivel.total > 0 ? 0.70 : 0;
 
-    // Porcentajes generales de resultados
+    // El porcentaje restante se distribuye
+    // entre general y táctico.
+
+    const pesoRestante = 1 - pesoNivel;
+
+    const factorTactico = tactica.total / (tactica.total + K);
+
+    const pesoTactico = pesoRestante * factorTactico;
+    const pesoGeneral = pesoRestante - pesoTactico;
+
+    // ==========================================
+    // 2. PORCENTAJES GENERALES
+    // ==========================================
+
     const porcentajesGeneral = {
         victoria: general.total
             ? general.resultados.victorias / general.total * 100
@@ -449,8 +464,10 @@ function combinarEstadisticas(general, tactica) {
             : 0
     };
 
+    // ==========================================
+    // 3. PORCENTAJES TÁCTICOS
+    // ==========================================
 
-    // Porcentajes contra el perfil táctico
     const porcentajesTacticos = {
         victoria: tactica.total
             ? tactica.resultados.victorias / tactica.total * 100
@@ -465,54 +482,100 @@ function combinarEstadisticas(general, tactica) {
             : 0
     };
 
+    // ==========================================
+    // 4. PORCENTAJES POR NIVEL DEL RIVAL
+    // ==========================================
+
+    const porcentajesNivel = {
+        victoria: nivel.total
+            ? nivel.resultados.victorias / nivel.total * 100
+            : 0,
+
+        empate: nivel.total
+            ? nivel.resultados.empates / nivel.total * 100
+            : 0,
+
+        derrota: nivel.total
+            ? nivel.resultados.derrotas / nivel.total * 100
+            : 0
+    };
+
+    // ==========================================
+    // 5. FUNCIÓN DE COMBINACIÓN
+    // ==========================================
+
+    const combinar = (general, tactica, nivel) => {
+
+        return (
+            general * pesoGeneral +
+            tactica * pesoTactico +
+            nivel * pesoNivel
+        );
+    };
+
+    // ==========================================
+    // 6. RESULTADO FINAL
+    // ==========================================
 
     return {
 
         pesoGeneral: pesoGeneral * 100,
         pesoTactico: pesoTactico * 100,
+        pesoNivel: pesoNivel * 100,
 
         resultados: {
+
             victoria: combinar(
                 porcentajesGeneral.victoria,
-                porcentajesTacticos.victoria
+                porcentajesTacticos.victoria,
+                porcentajesNivel.victoria
             ),
 
             empate: combinar(
                 porcentajesGeneral.empate,
-                porcentajesTacticos.empate
+                porcentajesTacticos.empate,
+                porcentajesNivel.empate
             ),
 
             derrota: combinar(
                 porcentajesGeneral.derrota,
-                porcentajesTacticos.derrota
+                porcentajesTacticos.derrota,
+                porcentajesNivel.derrota
             )
         },
 
         goles: {
+
             promedioFavor: combinar(
                 general.goles.promedioFavor,
-                tactica.goles.promedioFavor
+                tactica.goles.promedioFavor,
+                nivel.goles.promedioFavor
             ),
 
             promedioContra: combinar(
                 general.goles.promedioContra,
-                tactica.goles.promedioContra
+                tactica.goles.promedioContra,
+                nivel.goles.promedioContra
             )
         },
 
         corners: {
+
             promedioFavor: combinar(
                 general.corners.promedioFavor,
-                tactica.corners.promedioFavor
+                tactica.corners.promedioFavor,
+                nivel.corners.promedioFavor
             ),
 
             promedioContra: combinar(
                 general.corners.promedioContra,
-                tactica.corners.promedioContra
+                tactica.corners.promedioContra,
+                nivel.corners.promedioContra
             )
         }
     };
 }
+
 
 
 // ==========================================
@@ -639,12 +702,14 @@ export function analizarEnfrentamiento(
 
     const combinadoLocal = combinarEstadisticas(
         generalLocal,
-        tacticaLocal
+        tacticaLocal,
+        nivelLocal
     );
 
     const combinadoVisitante = combinarEstadisticas(
         generalVisitante,
-        tacticaVisitante
+        tacticaVisitante,
+        nivelLocal
     );
 
 
